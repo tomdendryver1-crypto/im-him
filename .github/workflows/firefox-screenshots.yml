@@ -1,0 +1,50 @@
+name: Capture Firefox Screenshots
+
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'   # run daily at 02:00 UTC
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install Firefox and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y firefox-esr xvfb
+
+      - name: Create capture script
+        run: |
+          cat > capture.sh <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          URLS=(
+            "https://example.com"
+            "https://example.com/about"
+            "https://example.com/contact"
+          )
+
+          mkdir -p screenshots
+          for URL in "${URLS[@]}"; do
+            FILE="screenshots/$(echo "$URL" | sed 's#https\?://##;s#[^a-zA-Z0-9]#_#g').png"
+            echo "Capturing $URL -> $FILE"
+            firefox --headless --screenshot "$FILE" "$URL"
+          done
+          SH
+          chmod +x capture.sh
+
+      - name: Run capture
+        run: ./capture.sh
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-screenshots
+          path: screenshots/
